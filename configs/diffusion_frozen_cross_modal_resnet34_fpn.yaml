@@ -1,0 +1,190 @@
+# Stage 2: freeze the trained CrossModal ResNet34 FPN baseline and train ResDiS.
+
+experiment:
+  name: "diffusion_frozen_cross_modal_resnet34_fpn"
+  output_dir: "outputs/train_diffusion_frozen_cross_modal_resnet34_fpn"
+  checkpoint_dir: "checkpoints"
+  log_dir: "logs"
+  visualization_dir: "visualizations"
+  save_visualization: true
+  seed: 42
+
+dataset:
+  root: "datasets"
+  scenes:
+    - "_2021-08-06-11-23-45"
+    - "_2021-08-13-16-08-46"
+    - "_2021-08-13-21-58-13"
+  manifest_file: "metadata/clean_manifest.csv"
+  split_file: "outputs/splits_cross_modal_v2/split.json"
+  train_split: "train"
+  val_split: "val"
+  auto_split: false
+  crop_height: 256
+  crop_width: 512
+  use_random_crop: true
+  num_workers: 4
+  pin_memory: true
+
+dataloader:
+  train_batch_size: 2
+  val_batch_size: 1
+  num_workers: 4
+  pin_memory: true
+  persistent_workers: true
+  drop_last: true
+
+train:
+  stage: "diffusion_frozen"
+  epochs: 120
+  batch_size: 2
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  optimizer: "adamw"
+  scheduler: "cosine"
+  scheduler_min_lr: 0.000001
+  warmup_epochs: 2
+  amp: true
+  grad_clip: 1.0
+  grad_accum_steps: 6
+  log_interval: 20
+  val_interval: 5
+  save_interval: 1
+  visualization_interval: 5
+  max_keep_checkpoints: 5
+  resume_path: null
+  weights_only: false
+  load_baseline_path: "outputs/train_baseline_cross_modal_resnet34_fpn/checkpoints/baseline_best_final.pt"
+  load_resdis_path: null
+
+# This section must remain identical to the architecture used by the baseline
+# checkpoint. In particular, feature_channels is 128 rather than the old 64.
+feature:
+  pretrained_weight_path: "feature/pretrained_weight/resnet34.bin"
+  feature_channels: 128
+  output_scale: 4
+  use_l2_norm: true
+  freeze_feature_extractor: false
+  freeze_backbone: false
+
+feature_extractor:
+  type: cross_modal_resnet34_fpn_dualbn
+  pretrained: true
+  rgb_input_channels: 3
+  nir_input_channels: 1
+  enable_epipolar_attention: false
+  stem:
+    type: resnet
+    rgb_specific: true
+    nir_specific: true
+    nir_conv1_init: rgb_mean
+    independent_stem_bn: true
+  backbone:
+    depth: 34
+    use_layer4: false
+    block_norm: dual_bn
+    shared_conv: true
+    modality_specific_bn: true
+    share_from_layer: 1
+    freeze_shared_bn: false
+  fpn:
+    enabled: true
+    share_fpn: true
+    out_channels: 128
+    norm: groupnorm
+    upsample_mode: bilinear
+  alignment:
+    enabled: true
+    align_channels: 128
+    use_l2_norm: true
+    share_projection: false
+    use_channel_gate: true
+    use_spatial_gate: true
+    gate_init: 0.0
+    use_projected_for_gwc: true
+  gwc:
+    groups: 8
+
+feature_alignment:
+  enabled: true
+  projection_channels: 128
+  use_l2_norm: true
+  use_projected_for_matching: true
+  loss_weight: 0.01
+  margin: 0.2
+  negative_offset: 4.0
+
+cost_volume:
+  num_groups: 8
+
+aggregation:
+  type: "hourglass"
+  in_channels: 8
+  base_channels: 16
+  norm_type: "gn"
+
+optimizer:
+  type: "adamw"
+  weight_decay: 0.0001
+  diffusion_frozen:
+    lr_refiner: 0.0001
+
+cost_context:
+  enabled: true
+  use_probability_stats: true
+  use_disp_context: true
+  use_feature_context: true
+  feature_context_channels: 16
+  norm_type: "gn"
+
+residual_target:
+  feature_scale: 4
+  residual_clip_range: 4.0
+  min_valid_ratio: 0.25
+  detach_d0: true
+  use_filtered_as_target: true
+
+diffusion_encoder:
+  num_timesteps: 1000
+  beta_schedule: "cosine"
+  prediction_type: "epsilon"
+
+denoiser:
+  type: "unet"
+  context_channels: 23
+  base_channels: 64
+  channel_mults: [1, 2, 4, 4]
+  num_res_blocks: 2
+  attention_levels: [2, 3]
+  attention_heads: 4
+  time_embed_dim: 128
+  time_hidden_dim: 256
+  dropout: 0.0
+  norm_groups: 8
+
+diffusion:
+  enabled: true
+  sampling_steps: 20
+  sampling_eta: 0.0
+  sampling_seed: 42
+
+refiner:
+  residual_clip_range: 4.0
+  feature_scale: 4
+  max_disp: 192
+  clamp_x0_pred: true
+
+residual_diffusion_stereo:
+  stage: "diffusion_frozen"
+  freeze_baseline_in_diffusion: true
+
+resdis_loss:
+  w_base: 0.0
+  w_diff: 1.0
+  w_final: 0.0
+  compute_d0_metrics_in_diffusion: true
+
+metrics:
+  save_visualizations: true
+  vis_interval: 5
+  max_vis_samples: 20

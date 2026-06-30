@@ -1,0 +1,10 @@
+# PyTorch ecosystem — install separately per CUDA version, see below
+torch>=2.0.0
+torchvision>=0.15.0
+
+# Core dependencies
+numpy>=1.23.0
+opencv-python>=4.5.0
+pyyaml>=6.0
+matplotlib>=3.5.0
+tqdm>=4.60.0

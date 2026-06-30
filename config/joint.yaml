@@ -1,0 +1,115 @@
+# Stage 3: joint fine-tuning from the verified sample-prediction diffusion checkpoint.
+
+experiment:
+  name: "train_joint_sample_t500_cross_modal_resnet34_fpn"
+
+dataset:
+  split_file: "outputs/splits_cross_modal_v2/split.json"
+
+train:
+  stage: "joint"
+  epochs: 30
+  amp: false
+  grad_accum_steps: 1
+  warmup_epochs: 3
+  load_resdis_path: "outputs/train_diffusion_sample_t500_bs32_lr75e5_20260624/checkpoints/diffusion_best_final.pt"
+
+feature:
+  pretrained_weight_path: "feature/pretrained_weight/resnet34.bin"
+  feature_channels: 128
+  output_scale: 4
+  use_l2_norm: true
+  freeze_feature_extractor: false
+  freeze_backbone: false
+
+feature_extractor:
+  type: cross_modal_resnet34_fpn_dualbn
+  pretrained: true
+  pretrained_path: null
+  rgb_input_channels: 3
+  nir_input_channels: 1
+  enable_epipolar_attention: false
+  stem:
+    type: resnet
+    rgb_specific: true
+    nir_specific: true
+    nir_conv1_init: rgb_mean
+    independent_stem_bn: true
+  backbone:
+    depth: 34
+    use_layer4: false
+    block_norm: dual_bn
+    shared_conv: true
+    modality_specific_bn: true
+    share_from_layer: 1
+    freeze_shared_bn: false
+  fpn:
+    enabled: true
+    share_fpn: true
+    out_channels: 128
+    norm: groupnorm
+    upsample_mode: bilinear
+  alignment:
+    enabled: true
+    align_channels: 128
+    use_l2_norm: true
+    share_projection: false
+    use_channel_gate: true
+    use_spatial_gate: true
+    gate_init: 0.0
+    use_projected_for_gwc: true
+  gwc:
+    groups: 8
+
+feature_alignment:
+  enabled: true
+  projection_channels: 128
+  use_l2_norm: true
+  use_projected_for_matching: true
+  loss_weight: 0.01
+  margin: 0.2
+  negative_offset: 4.0
+
+cost_volume:
+  num_groups: 8
+
+aggregation:
+  type: "hourglass"
+  in_channels: 8
+  base_channels: 16
+  norm_type: "gn"
+
+dataloader:
+  train_batch_size: 16
+  val_batch_size: 8
+  num_workers: 4
+  pin_memory: true
+  persistent_workers: true
+  drop_last: false
+
+optimizer:
+  joint:
+    lr_feature: 0.0
+    lr_hourglass: 0.000005
+    lr_refiner: 0.000025
+
+resdis_loss:
+  w_base: 0.2
+  w_diff: 1.0
+  w_final: 0.2
+
+residual_diffusion_stereo:
+  stage: "joint"
+  freeze_baseline_in_diffusion: true
+
+residual_target:
+  residual_clip_range: 4.0
+
+refiner:
+  residual_clip_range: 4.0
+  sampling_steps: 50
+  max_timestep: 500
+
+diffusion_encoder:
+  prediction_type: "sample"
+  max_timestep: 500

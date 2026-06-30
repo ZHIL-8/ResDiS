@@ -1,0 +1,171 @@
+# Server-ready baseline training config for Cross-Modal ResNet34 FPN DualBN.
+
+experiment:
+  name: "baseline_cross_modal_resnet34_fpn"
+  output_dir: "outputs/train_baseline_cross_modal_resnet34_fpn"
+  checkpoint_dir: "checkpoints"
+  log_dir: "logs"
+  visualization_dir: "visualizations"
+  save_visualization: true
+  seed: 42
+
+dataset:
+  root: "datasets"
+  scenes:
+    - "_2021-08-06-11-23-45"
+    - "_2021-08-13-16-08-46"
+    - "_2021-08-13-21-58-13"
+  manifest_file: "metadata/clean_manifest.csv"
+  split_file: "outputs/splits_cross_modal_v2/split.json"
+  train_split: "train"
+  val_split: "val"
+  auto_split: false
+  crop_height: 256
+  crop_width: 512
+  use_random_crop: true
+  num_workers: 4
+  pin_memory: true
+
+dataloader:
+  train_batch_size: 2
+  val_batch_size: 1
+  num_workers: 4
+  pin_memory: true
+  persistent_workers: true
+  drop_last: true
+
+train:
+  stage: "baseline"
+  epochs: 80
+  batch_size: 2
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  optimizer: "adamw"
+  scheduler: "cosine"
+  scheduler_patience: 10
+  scheduler_factor: 0.5
+  scheduler_min_lr: 1.0e-6
+  warmup_epochs: 2
+  amp: true
+  grad_clip: 1.0
+  grad_accum_steps: 2
+  log_interval: 20
+  val_interval: 1
+  save_interval: 1
+  visualization_interval: 1
+  max_keep_checkpoints: 5
+  resume_path: null
+  weights_only: false
+  load_baseline_path: null
+  load_resdis_path: null
+
+feature:
+  pretrained_weight_path: "feature/pretrained_weight/resnet34.bin"
+  feature_channels: 128
+  output_scale: 4
+  use_l2_norm: true
+  freeze_feature_extractor: false
+  freeze_backbone: false
+
+feature_extractor:
+  type: cross_modal_resnet34_fpn_dualbn
+  pretrained: true
+  pretrained_path: null
+  rgb_input_channels: 3
+  nir_input_channels: 1
+  enable_epipolar_attention: false
+  stem:
+    type: resnet
+    rgb_specific: true
+    nir_specific: true
+    nir_conv1_init: rgb_mean
+    independent_stem_bn: true
+  backbone:
+    depth: 34
+    use_layer4: false
+    block_norm: dual_bn
+    shared_conv: true
+    modality_specific_bn: true
+    share_from_layer: 1
+    freeze_shared_bn: false
+  fpn:
+    enabled: true
+    share_fpn: true
+    out_channels: 128
+    norm: groupnorm
+    upsample_mode: bilinear
+  alignment:
+    enabled: true
+    align_channels: 128
+    use_l2_norm: true
+    share_projection: false
+    use_channel_gate: true
+    use_spatial_gate: true
+    gate_init: 0.0
+    use_projected_for_gwc: true
+  gwc:
+    groups: 8
+
+feature_alignment:
+  enabled: true
+  projection_channels: 128
+  use_l2_norm: true
+  use_projected_for_matching: true
+  loss_weight: 0.01
+  margin: 0.2
+  negative_offset: 4.0
+
+loss:
+  type: "smooth_l1"
+  lambda_single: 0.1
+  smooth_l1_beta: 1.0
+  lambda_feature_align: 0.01
+  lambda_smooth: 0.0
+  min_valid_filtered: 10
+  min_valid_single: 1
+
+resdis_loss:
+  w_base: 1.0
+  w_diff: 0.0
+  w_final: 0.0
+  compute_d0_metrics_in_diffusion: true
+
+optimizer:
+  type: "adamw"
+  base_lr: 0.0001
+  weight_decay: 0.0001
+  baseline:
+    lr: 0.0001
+    lr_feature: 0.00001
+    lr_stem: 0.00001
+    lr_backbone: 0.00001
+    lr_dual_bn: 0.0001
+    lr_fpn: 0.0001
+    lr_alignment: 0.0001
+    lr_head: 0.0001
+
+cost_volume:
+  num_groups: 8
+
+aggregation:
+  type: "hourglass"
+  in_channels: 8
+  base_channels: 16
+  norm_type: "gn"
+
+metrics:
+  save_visualizations: true
+  vis_interval: 1
+  max_vis_samples: 20
+  full_cost_diagnostics_interval: 5
+  feature_similarity_interval: 1
+  max_diagnostic_samples: 200
+
+eval:
+  batch_size: 1
+  checkpoint_path: null
+  max_eval_samples: 0
+
+residual_diffusion_stereo:
+  stage: "baseline"
+  freeze_baseline_in_diffusion: true

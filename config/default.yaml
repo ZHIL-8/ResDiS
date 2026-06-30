@@ -1,0 +1,317 @@
+# ============================================================
+# default.yaml  —  RGB–NIR Stereo Matching 默认配置
+# ============================================================
+
+# ── 1. Experiment ─────────────────────────────────────
+
+experiment:
+  name: "resdis_experiment"
+  seed: 42
+  output_dir: "outputs"
+  checkpoint_dir: "checkpoints"
+  log_dir: "logs"
+  visualization_dir: "visualizations"
+  save_visualization: false
+  debug: false
+
+
+# ── 2. Dataset ────────────────────────────────────────
+
+dataset:
+
+  root: "datasets"
+
+  # 子目录结构（相对于 root）
+  #   完整路径:
+  #     {root}/{sync_subdir}/{scene}/{left_relpath}
+  #     {root}/{sync_subdir}/{scene}/{right_relpath}
+  #     {root}/{proj_subdir}/{scene}/{label_relpath}
+  sync_subdir: "sync_data"
+  proj_subdir: "proj_data"
+
+  # 场景列表（每个 scene 内部数据结构完全一致）
+  scenes:
+    - "_2021-08-06-11-23-45"
+    - "_2021-08-13-16-08-46"
+    - "_2021-08-13-21-58-13"
+
+  # 场景内部相对路径
+  left_relpath: "rgb/img_left"
+  right_relpath: "nir/img_right"
+  label_relpath: "rgb/label_rect_npz"
+
+  # Train / Val 划分
+  auto_split: false
+  train_ratio: 0.85
+  val_ratio: 0.15
+
+  # Split-file mode (takes priority over auto_split when both files exist)
+  manifest_file: "metadata/clean_manifest.csv"
+  split_file: "splits/main_train_val_scene_temporal_gap64.json"
+  train_split: "train"
+  val_split: "val"
+  ignored_split: "ignored"
+
+  # 原始图像尺寸（信息来源）
+  image_height: 384
+  image_width: 1224
+
+  # Random crop
+  crop_height: 256
+  crop_width: 512
+  use_random_crop: true
+
+  # DataLoader
+  num_workers: 4
+  pin_memory: true
+
+
+# ── 3. Split ──────────────────────────────────────────
+
+split:
+  strategy: "scene_aware_temporal_validation_windows"
+  val_ratio: 0.10
+  gap_frames: 64
+  seed: 42
+  scene_val_windows:
+    scene_01: 3
+    scene_02: 2
+    scene_03: 2
+
+
+# ── 4. Augmentation ───────────────────────────────────
+
+augmentation:
+  train_random_crop: true
+  val_random_crop: false
+  rgb_color_jitter: false
+  nir_intensity_jitter: false
+
+
+# ── 5. Geometry ───────────────────────────────────────
+
+geometry:
+  max_disp: 192
+  feature_scale: 4
+  fx_rect: 980.904
+  baseline_mm: 106.5
+  p2_03: -104461.3
+  disparity_direction: "left_minus_right"
+  image_size: [384, 1224]
+
+
+# ── 4. Feature Extractor ──────────────────────────────
+
+feature:
+  pretrained_weight_path: "feature/pretrained_weight/resnet34.bin"
+  feature_channels: 64
+  output_scale: 4
+  use_l2_norm: true
+  freeze_feature_extractor: false
+  modality_specific_stem: false
+  independent_bn: true
+
+feature_alignment:
+  enabled: false
+  projection_channels: 64
+  use_l2_norm: true
+  use_projected_for_matching: false
+  loss_weight: 0.0
+  margin: 0.2
+  negative_offset: 4.0
+
+
+# ── 5. Cost Volume ────────────────────────────────────
+
+cost_volume:
+  num_groups: 8
+  check_finite: false
+
+
+# ── 6. Cost Aggregation ───────────────────────────────
+
+aggregation:
+  type: "hourglass"
+  in_channels: 8
+  base_channels: 16
+  norm_type: "gn"
+  num_hourglass: 1
+  debug: false
+
+
+# ── 7. Disparity Regression ───────────────────────────
+
+regression:
+  softmax_sign: "negative"
+  feature_scale: 4
+  upsample_mode: "bilinear"
+
+
+# ── 8. Loss ───────────────────────────────────────────
+
+loss:
+  type: "smooth_l1"
+  lambda_single: 0.1
+  smooth_l1_beta: 1.0
+  min_valid_filtered: 10
+  min_valid_single: 1
+
+
+# ── 9. Dataloader ──────────────────────────────────────
+
+dataloader:
+  train_batch_size: 20
+  val_batch_size: 8
+  num_workers: 4
+  pin_memory: true
+  persistent_workers: true
+  drop_last: true
+
+
+# ── 10. Training ──────────────────────────────────────
+
+train:
+  stage: "baseline"                             # baseline / diffusion_frozen / joint
+  epochs: 200
+  batch_size: 20                               # legacy; prefer dataloader.train_batch_size
+  learning_rate: 0.001                          # fallback lr for all stages
+  weight_decay: 0.0001                          # fallback weight_decay
+  optimizer: "adamw"                            # adam / adamw / sgd
+  scheduler: "cosine"                           # cosine / plateau / none
+  scheduler_patience: 10
+  scheduler_factor: 0.5
+  scheduler_min_lr: 1.0e-6
+  warmup_epochs: 5
+  amp: true
+  grad_clip: 1.0
+  grad_accum_steps: 4
+  log_interval: 20
+  val_interval: 1
+  save_interval: 1
+  visualization_interval: 0
+  max_keep_checkpoints: 5
+  resume_path: null
+  weights_only: false
+  load_baseline_path: null
+  load_resdis_path: null
+
+
+# ── 11. Optimizer (per-stage LRs) ──────────────────────
+
+optimizer:
+  type: "adamw"
+  weight_decay: 0.0001
+
+  baseline:
+    lr: 0.001
+
+  diffusion_frozen:
+    lr_refiner: 0.0001
+
+  joint:
+    lr_baseline: 0.00001
+    lr_refiner: 0.00005
+
+
+# ── 10. Evaluation ────────────────────────────────────
+
+eval:
+  batch_size: 1
+  checkpoint_path: null
+  max_eval_samples: 0
+  save_visualization_every: 1
+
+
+# ── 11. Cost Context (diffusion conditioning) ──────────
+
+cost_context:
+  enabled: true
+  use_probability_stats: true
+  use_disp_context: true
+  use_feature_context: true
+  feature_context_channels: 16
+  norm_type: "gn"
+  debug: false
+
+
+# ── 12. Residual Target (diffusion training target) ────
+
+residual_target:
+  feature_scale: 4
+  residual_clip_range: 8.0
+  min_valid_ratio: 0.25
+  detach_d0: true
+  use_filtered_as_target: true
+  debug: false
+
+
+# ── 13. Diffusion Encoder ──────────────────────────────
+
+diffusion_encoder:
+  num_timesteps: 1000
+  beta_schedule: "cosine"
+  beta_start: 0.0001
+  beta_end: 0.02
+  prediction_type: "epsilon"
+  max_timestep: null
+  debug: false
+
+
+# ── 14. Denoiser ───────────────────────────────────────
+
+denoiser:
+  type: "unet"
+  context_channels: 23
+  base_channels: 64
+  channel_mults: [1, 2, 4, 4]
+  num_res_blocks: 2
+  attention_levels: [2, 3]
+  attention_heads: 4
+  time_embed_dim: 128
+  time_hidden_dim: 256
+  dropout: 0.0
+  norm_groups: 8
+  debug: false
+
+
+# ── 15. Diffusion（占位，当前不实现）────────────────────
+
+diffusion:
+  enabled: false
+  residual_clip_range: 8
+  num_timesteps: 1000
+  beta_schedule: "linear"
+  prediction_type: "epsilon"
+  sampling_steps: 50
+  sampling_eta: 0.0
+  sampling_seed: 42
+  max_timestep: null
+  context_channels: 64
+
+
+# ── 16. Refiner ────────────────────────────────────────
+
+refiner:
+  residual_clip_range: 8.0
+  feature_scale: 4
+  max_disp: 192
+  clamp_x0_pred: true
+  debug: false
+
+
+# ── 17. ResidualDiffusionStereo ──────────────────────────
+
+residual_diffusion_stereo:
+  stage: "diffusion_frozen"
+  freeze_baseline_in_diffusion: true
+  debug: false
+
+
+# ── 18. ResDiSLoss ──────────────────────────────────────
+
+resdis_loss:
+  w_base: 1.0
+  w_diff: 1.0
+  w_final: 1.0
+  compute_d0_metrics_in_diffusion: true
+  debug: false

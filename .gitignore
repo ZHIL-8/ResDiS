@@ -1,0 +1,39 @@
+﻿# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Data and outputs
+datasets/
+outputs/
+metadata/*.csv
+visual_test/results/
+
+# Checkpoints and weights
+*.pt
+*.pth
+*.ckpt
+*.bin
+
+# Arrays and generated artifacts
+*.npy
+*.npz
+*.log
+tmp/
+tmp_*/
+
+# Paper/build artifacts
+paper_writing/
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.xdv
+
+# Local/editor
+.vscode/
+.codex/
+.codex_tmp/
+.superpowers/
+.agents/

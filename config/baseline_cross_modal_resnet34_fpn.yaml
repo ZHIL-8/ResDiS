@@ -1,0 +1,90 @@
+# Cross-modal RGB-NIR stereo baseline with shared-conv dual-BN ResNet34 FPN.
+
+experiment:
+  name: "baseline_cross_modal_resnet34_fpn"
+
+dataset:
+  scenes:
+    - "_2021-08-06-11-23-45"
+
+train:
+  stage: "baseline"
+  epochs: 1
+  learning_rate: 0.0001
+
+feature:
+  pretrained_weight_path: "feature/pretrained_weight/resnet34.bin"
+  feature_channels: 128
+  output_scale: 4
+  use_l2_norm: true
+  freeze_feature_extractor: false
+  freeze_backbone: false
+
+feature_extractor:
+  type: cross_modal_resnet34_fpn_dualbn
+  pretrained: true
+  pretrained_path: null
+  rgb_input_channels: 3
+  nir_input_channels: 1
+  enable_epipolar_attention: false
+  stem:
+    type: resnet
+    rgb_specific: true
+    nir_specific: true
+    nir_conv1_init: rgb_mean
+    independent_stem_bn: true
+  backbone:
+    depth: 34
+    use_layer4: false
+    block_norm: dual_bn
+    shared_conv: true
+    modality_specific_bn: true
+    share_from_layer: 1
+    freeze_shared_bn: false
+  fpn:
+    enabled: true
+    share_fpn: true
+    out_channels: 128
+    norm: groupnorm
+    upsample_mode: bilinear
+  alignment:
+    enabled: true
+    align_channels: 128
+    use_l2_norm: true
+    share_projection: false
+    use_channel_gate: true
+    use_spatial_gate: true
+    gate_init: 0.0
+    use_projected_for_gwc: true
+  gwc:
+    groups: 8
+
+feature_alignment:
+  enabled: true
+  projection_channels: 128
+  use_l2_norm: true
+  use_projected_for_matching: true
+  loss_weight: 0.01
+  margin: 0.2
+  negative_offset: 4.0
+
+cost_volume:
+  num_groups: 8
+
+aggregation:
+  type: "hourglass"
+  in_channels: 8
+  base_channels: 16
+  norm_type: "gn"
+
+dataloader:
+  train_batch_size: 1
+  val_batch_size: 1
+  num_workers: 0
+  pin_memory: false
+  persistent_workers: false
+  drop_last: false
+
+residual_diffusion_stereo:
+  stage: "baseline"
+  freeze_baseline_in_diffusion: true

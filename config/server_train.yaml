@@ -1,0 +1,13 @@
+# 继承 default.yaml，服务器环境覆盖配置
+
+experiment:
+  output_dir: "/mnt/experiments/stereo"
+  debug: false
+
+dataset:
+  num_workers: 8
+  pin_memory: true
+
+train:
+  batch_size: 4
+  amp: true

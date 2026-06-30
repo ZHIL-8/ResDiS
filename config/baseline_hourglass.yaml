@@ -1,0 +1,16 @@
+# 继承 default.yaml，baseline hourglass 训练专用覆盖配置
+
+experiment:
+  name: "baseline_hourglass"
+
+train:
+  stage: "baseline"
+  epochs: 200
+  learning_rate: 0.001
+
+aggregation:
+  type: "hourglass"
+  base_channels: 16
+
+diffusion:
+  enabled: false

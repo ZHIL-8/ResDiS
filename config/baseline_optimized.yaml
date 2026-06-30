@@ -1,0 +1,36 @@
+# ============================================================
+# baseline_optimized.yaml — Baseline with GPU acceleration
+# ============================================================
+# 针对 RTX 4090 24GB 的优化配置
+# 预期提速 5-8x，1 epoch 从 ~9 分钟 → ~1.2-2 分钟
+#
+
+experiment:
+  name: "resdis_baseline_optimized"
+
+train:
+  stage: "baseline"
+  epochs: 150
+  amp: true                       # ✅ 启用混合精度 (+20-30% 速度，-30% 显存)
+  grad_clip: 1.0
+  grad_accum_steps: 1
+
+optimizer:
+  baseline:
+    lr: 0.001
+
+resdis_loss:
+  w_base: 1.0
+  w_diff: 0.0
+  w_final: 0.0
+
+dataloader:
+  train_batch_size: 16           # ✅ 从 2 增加到 6 (3GB -> 12GB，还有余量)
+  val_batch_size: 8              # ✅ 从 1 增加到 2
+  num_workers: 4                  # ✅ 从 0 增加到 4 (多线程数据加载)
+  pin_memory: true                # ✅ 启用内存锁定 (加速 CPU-GPU 传输)
+  persistent_workers: true        # ✅ 保持 worker 进程，避免重启开销
+  drop_last: true
+
+residual_diffusion_stereo:
+  stage: "baseline"

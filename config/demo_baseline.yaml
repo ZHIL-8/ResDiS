@@ -1,0 +1,19 @@
+# Demo config — single scene, auto_split (no pre-generated split file)
+experiment:
+  name: "resdis_baseline"
+
+dataset:
+  scenes:
+    - "_2021-08-06-11-23-45"
+  auto_split: true
+  train_ratio: 0.70
+  val_ratio: 0.30
+  split_file: null
+  manifest_file: null
+
+train:
+  stage: "baseline"
+  epochs: 80
+
+residual_diffusion_stereo:
+  stage: "baseline"

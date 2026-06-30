@@ -1,0 +1,107 @@
+# ============================================================
+# feature_align_small_phaseB.yaml
+# Phase B: unfreeze ResNet high layers, continue training.
+#
+# Usage:
+#   python training/train_resdis.py \
+#       --config config/feature_align_small_phaseB.yaml \
+#       --resume outputs/feature_align_small_train/checkpoints/baseline_last.pt \
+#       --device cuda
+# ============================================================
+
+experiment:
+  name: "feature_align_small"
+  seed: 42
+  output_dir: "outputs/feature_align_small_train"
+
+dataset:
+  scenes:
+    - "_2021-08-06-11-23-45"
+  manifest_file: "metadata/clean_manifest.csv"
+  split_file: "outputs/feature_align_small_train/splits/debug_split.json"
+  train_split: "train"
+  val_split: "val"
+  auto_split: false
+  train_ratio: 0.80
+  val_ratio: 0.20
+  crop_height: 256
+  crop_width: 512
+  use_random_crop: true
+
+dataloader:
+  train_batch_size: 2
+  val_batch_size: 1
+  num_workers: 4          # server: increase as needed
+  pin_memory: true
+  persistent_workers: true
+  drop_last: false
+
+augmentation:
+  train_random_crop: true
+  val_random_crop: false
+
+feature_alignment:
+  enabled: true
+  projection_channels: 64
+  use_l2_norm: true
+  use_projected_for_matching: true
+  loss_weight: 0.01
+  margin: 0.2
+  negative_offset: 4.0
+
+feature:
+  pretrained_weight_path: "feature/pretrained_weight/resnet34.bin"
+  feature_channels: 64
+  output_scale: 4
+  use_l2_norm: true
+  freeze_feature_extractor: false
+  freeze_backbone: false               # Phase B: unfreeze ResNet
+  modality_specific_stem: false
+  independent_bn: true
+
+# ── Training ────────────────────────────────────────
+train:
+  stage: "baseline"
+  epochs: 10                            # Total target (resume will adjust start_epoch)
+  batch_size: 2
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  optimizer: "adamw"
+  scheduler: "cosine"
+  scheduler_patience: 10
+  scheduler_factor: 0.5
+  scheduler_min_lr: 1.0e-06
+  warmup_epochs: 0                      # no warmup on resume
+  amp: true
+  grad_clip: 1.0
+  grad_accum_steps: 4
+  log_interval: 10
+  val_interval: 1
+  save_interval: 1
+  visualization_interval: 0
+  resume_path: null
+  weights_only: false
+  load_baseline_path: null
+  load_resdis_path: null
+
+optimizer:
+  type: "adamw"
+  weight_decay: 0.0001
+  baseline:
+    lr: 0.0001                           # hourglass + regression
+    lr_feature: 0.00001                  # Phase B: low LR for ResNet fine-tune
+
+loss:
+  type: "smooth_l1"
+  lambda_single: 0.1
+  smooth_l1_beta: 1.0
+
+resdis_loss:
+  w_base: 1.0
+  w_diff: 0.0
+  w_final: 0.0
+  compute_d0_metrics_in_diffusion: true
+
+residual_diffusion_stereo:
+  stage: "baseline"
+  freeze_baseline_in_diffusion: true
